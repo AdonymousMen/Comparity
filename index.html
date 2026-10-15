@@ -3598,6 +3598,40 @@ const pubUrl = clave => {
   return p.base && p.gid[clave] ? `${p.base}?gid=${p.gid[clave]}&single=true&output=csv` : null;
 };
 
+// Lee la respuesta CSV de Google Sheets sin depender de SheetJS.
+// Así el catálogo en línea también carga en equipos donde la CDN de XLSX
+// está bloqueada o no termina de cargar. Se conservan comas, saltos de línea
+// y comillas escapadas dentro de cada celda.
+function parseCSVTexto(texto) {
+  const s = String(texto ?? '').replace(/^\uFEFF/, '');
+  const filas = [];
+  let fila = [], celda = '', entreComillas = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (entreComillas) {
+      if (ch === '"' && s[i + 1] === '"') { celda += '"'; i++; }
+      else if (ch === '"') entreComillas = false;
+      else celda += ch;
+      continue;
+    }
+    if (ch === '"' && celda === '') { entreComillas = true; continue; }
+    if (ch === ',') { fila.push(celda); celda = ''; continue; }
+    if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && s[i + 1] === '\n') i++;
+      fila.push(celda); celda = '';
+      if (fila.some(v => v !== '')) filas.push(fila);
+      fila = [];
+      continue;
+    }
+    celda += ch;
+  }
+  if (celda !== '' || fila.length) {
+    fila.push(celda);
+    if (fila.some(v => v !== '')) filas.push(fila);
+  }
+  return filas;
+}
+
 const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.,-]/g,'').replace(',', '.')); return isNaN(n) ? null : n; };
@@ -3641,8 +3675,7 @@ async function fetchCSVTexto(url) {
   const txt = await res.text();
   if (/^\s*<!DOCTYPE|^\s*<html/i.test(txt)) throw new Error('respuesta HTML: la hoja no es pública');
   if (/^\s*\)\]\}'/.test(txt)) throw new Error('gviz devolvió un error para esa pestaña');
-  const wb = XLSX.read(txt, { type: 'string', raw: false });
-  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', blankrows: false });
+  return parseCSVTexto(txt);
 }
 
 /** Intenta gviz y, si falla, la URL publicada. */
