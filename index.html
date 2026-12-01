@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <meta name="comparity-release" content="2026-12-01-auto1">
   <!-- COMPARITY V11.2 2026-09-13 · PUNTAJE EXPLICADO -->
   <meta name="comparity-build" content="2026-09-14-v11.5-tabla-interactiva" />
   <!-- Google tag (gtag.js) -->
@@ -1020,20 +1021,30 @@
 
     <details id="comercialBox" class="hidden seller-only commercial-tools">
       <summary class="commercial-summary">
-        <svg class="i" aria-hidden="true"><use href="#i-price"/></svg> Actualizar lista de precios
+        <svg class="i" aria-hidden="true"><use href="#i-price"/></svg> Zona de administración
         <svg class="i filter-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
       </summary>
       <div class="commercial-body">
-        <span class="field-label">Entel · renovación contado regular</span>
-        <div style="display:flex;flex-wrap:wrap;gap:9px">
-          <label class="btn-ghost" style="cursor:pointer">
-            <svg class="i" aria-hidden="true"><use href="#i-upload"/></svg> Subir .xlsm de Entel
-            <input id="entelInput" type="file" accept=".xlsm,.xlsx,.xls" class="hidden" />
-          </label>
-          <button id="btnExportCSV" class="btn-ghost hidden" type="button" title="Descarga un solo CSV con el precio al contado y las cuotas para cargarlo en RENO">
-            <svg class="i" aria-hidden="true"><use href="#i-download"/></svg> CSV contado + cuotas
-          </button>
-        </div>
+        <form id="renoLoginForm">
+          <p>Sube la lista de renovación de Entel para reemplazar los precios de contado y cuotas en RENO.</p>
+          <div style="display:flex;flex-wrap:wrap;align-items:end;gap:9px;margin-top:9px">
+            <label>
+              <span class="field-label">Clave de administración</span>
+              <input id="renoPassword" class="btn-ghost" type="password" autocomplete="current-password" maxlength="256" required />
+            </label>
+            <button id="renoIngresar" class="btn-primary" type="submit">Ingresar</button>
+          </div>
+        </form>
+        <form id="renoAdminForm" hidden>
+          <div style="display:flex;flex-wrap:wrap;align-items:end;gap:9px;margin-top:9px">
+            <label>
+              <span class="field-label">Lista de precios (.xlsm, .xlsx o .xls)</span>
+              <input id="entelInput" class="btn-ghost" type="file" accept=".xlsm,.xlsx,.xls" required />
+            </label>
+
+          </div>
+        </form>
+        <p id="renoAdminStatus" role="status" style="margin-top:9px"></p>
       </div>
     </details>
 
@@ -4236,8 +4247,11 @@ function parseEntel(wb, nombreArchivo = '') {
   const enc = ubicarEncabezado(A, 'MODELO');
   if (!enc) throw new Error(`la hoja "${hoja}" no tiene una fila de encabezado con MODELO`);
 
-  const encabezadosPrecio = (A[enc.fila] || []).slice(enc.col + 1).map(clean).filter(Boolean).map(String);
-  const bandas = encabezadosPrecio.filter(h => !/^(CUOTA INICIAL|CUOTA 1|CUOTA 2 A LA 12|CUOTA 2 A 12|NUMERO DE CUOTAS|NRO DE CUOTAS)$/i.test(norm(h)));
+  const columnasPrecio = A[enc.fila].map((valor, indice) => ({ titulo: clean(valor), indice }))
+    .filter(({ titulo, indice }) => indice > enc.col && titulo &&
+      !/^(CUOTA INICIAL|CUOTA 1|CUOTA 2 A LA 12|CUOTA 2 A 12|NUMERO DE CUOTAS|NRO DE CUOTAS)$/.test(norm(titulo)));
+  const bandas = columnasPrecio.map(({ titulo }) => titulo);
+  if (!bandas.length) throw new Error('No encontré las columnas de precios de contado.');
   const hojaFin = wb.SheetNames.find(n => CONFIG.hojaFinanciamiento.test(deaccent(String(n))));
   if (!hojaFin) throw new Error('no encontré la hoja de renovación en cuotas');
   const AF = XLSX.utils.sheet_to_json(wb.Sheets[hojaFin], { header: 1, defval: '', blankrows: false });
@@ -4264,69 +4278,96 @@ function parseEntel(wb, nombreArchivo = '') {
     const modelo = clean(A[r][enc.col]);
     if (!modelo) continue;
     filas.push([clean(A[r][enc.col - 2]), clean(A[r][enc.col - 1]), modelo,
-                ...bandas.map((_, k) => A[r][enc.col + 1 + k]),
+                ...columnasPrecio.map(({ indice }) => A[r][indice]),
                 ...(financiamiento.get(norm(modelo)) || ['', '', '', ''])]);
   }
   if (!filas.length) throw new Error('no encontré filas de modelos debajo del encabezado');
   return { hoja, bandas, filas, fechaLista: detectarFechaLista(A, [nombreArchivo, hoja]), hojaFin, financiamiento: financiamiento.size };
 }
 
-function descargarCSV(nombre, filas) {
-  const csv = filas.map(r => r.map(c => {
-    const s = c == null ? '' : String(c);
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }).join(',')).join('\r\n');
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = nombre;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+const CUOTAS_RENO = ['CUOTA INICIAL', 'CUOTA 1', 'CUOTA 2 A LA 12', 'NÚMERO DE CUOTAS'];
+
+function filasParaReno(parsed) {
+  const encabezado = ['GAMA', 'TÁCTICA', 'MODELO', ...parsed.bandas, ...CUOTAS_RENO];
+  const fecha = Array(encabezado.length).fill('');
+  if (parsed.fechaLista) fecha[0] = 'Lista del ' + parsed.fechaLista;
+  return [fecha, encabezado, ...parsed.filas.map(fila => fila.map(valor =>
+    typeof valor === 'number' && Number.isFinite(valor) ? valor : clean(valor)))];
 }
 
-let ULTIMO_ENTEL = null;
+function conectarAdminReno() {
+  const form = document.getElementById('renoAdminForm');
+  const estado = document.getElementById('renoAdminStatus');
+  const clave = document.getElementById('renoPassword');
+  const archivo = document.getElementById('entelInput');
+  document.getElementById('comercialBox').classList.remove('hidden');
 
-function aplicarEntel(parsed) {
-  const filas = new Map();
-  const baseCuotas = 3 + parsed.bandas.length;
-  parsed.filas.forEach(f => filas.set(f[2], {
-    precio: num(f[3]), gama: f[0],
-    cuotaInicial: num(f[baseCuotas]), cuota1: num(f[baseCuotas + 1]),
-    cuotaRegular: num(f[baseCuotas + 2]), numeroCuotas: num(f[baseCuotas + 3])
-  }));
-  PRECIOS = { filas, fechaLista: parsed.fechaLista || '' };
-  ULTIMO_ENTEL = parsed;
-  document.getElementById('btnExportCSV')?.classList.remove('hidden');
-}
-
-// ─────────────────────────────────────────
-// UI — carga de la lista de Entel
-// ─────────────────────────────────────────
-function pintarControlesComerciales() {
-  document.getElementById('comercialBox')?.classList.remove('hidden');
-}
-
-function engancharControlesComerciales() {
-  document.getElementById('entelInput')?.addEventListener('change', async e => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setStatus('Leyendo la lista de Entel…', 'info');
+  const login = document.getElementById('renoLoginForm');
+  const ingresar = document.getElementById('renoIngresar');
+  let claveActiva = '';
+  async function solicitar(accion, clave, filas) {
+    const respuesta = await fetch('/api/reno/' + accion, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({clave, filas})
+    });
+    const datos = await respuesta.json().catch(() => { throw new Error('La conexión de administración aún no está disponible.'); });
+    if (!respuesta.ok) throw new Error(datos.error || 'No se pudo completar la operación.');
+    return datos;
+  }
+  login.addEventListener('submit', async evento => {
+    evento.preventDefault();
+    if (ingresar.disabled) return;
+    ingresar.disabled = true;
+    const intento = clave.value;
+    clave.value = '';
+    estado.textContent = 'Verificando clave…';
     try {
-      const parsed = parseEntel(XLSX.read(await f.arrayBuffer()), f.name);
-      aplicarEntel(parsed);
-      update();
-      const con = DATA.filter(p => precioEfectivo(p) != null).length;
-      setStatus(`Precios de Entel cargados${parsed.fechaLista ? ` · lista del ${parsed.fechaLista}` : ''} · hoja "${escapeHtml(parsed.hoja)}" · ${parsed.filas.length} modelos · ` +
-                `${con} de tus ${DATA.length} equipos con precio. El CSV incluye contado y cuotas; pégalo en RENO para que lo vea el equipo.`, 'ok');
-    } catch (err) {
-      setStatus(`No pude leer el archivo de Entel: ${escapeHtml(err.message)}`, 'warn');
-    } finally { e.target.value = ''; }
+      await solicitar('ingresar', intento);
+      claveActiva = intento;
+      login.hidden = true;
+      form.hidden = false;
+      archivo.focus();
+      estado.textContent = 'Al seleccionar el Excel se actualizarán los precios de RENO.';
+    } catch (error) {
+      estado.textContent = error?.message || String(error);
+      clave.focus();
+    } finally {
+      ingresar.disabled = false;
+    }
   });
-
-  document.getElementById('btnExportCSV')?.addEventListener('click', () => {
-    if (!ULTIMO_ENTEL) return;
-    descargarCSV('RENO.csv',
-      [['GAMA', 'TÁCTICA', 'MODELO', ...ULTIMO_ENTEL.bandas, 'CUOTA INICIAL', 'CUOTA 1', 'CUOTA 2 A LA 12', 'NÚMERO DE CUOTAS'], ...ULTIMO_ENTEL.filas]);
+  form.addEventListener('submit', evento => evento.preventDefault());
+  archivo.addEventListener('change', async () => {
+    const lista = archivo.files?.[0];
+    if (!lista || archivo.disabled || !claveActiva) return;
+    archivo.disabled = true;
+    estado.textContent = 'Leyendo la lista de Entel…';
+    let filas, precios, resultado;
+    try {
+      if (!/\.(xlsm|xlsx|xls)$/i.test(lista.name)) throw new Error('Selecciona un archivo .xlsm, .xlsx o .xls.');
+      if (typeof XLSX === 'undefined') throw new Error('Recarga la página para volver a cargar el lector de Excel.');
+      filas = filasParaReno(parseEntel(XLSX.read(await lista.arrayBuffer()), lista.name));
+      precios = armarPrecios(filas);
+      estado.textContent = 'Guardando los precios en RENO…';
+      resultado = await solicitar('guardar', claveActiva, filas);
+    } catch (error) {
+      estado.textContent = error?.message || String(error);
+      return;
+    } finally {
+      clave.value = '';
+      archivo.disabled = false;
+      archivo.value = '';
+    }
+    claveActiva = '';
+    form.hidden = true;
+    login.hidden = false;
+    revisionPrecios++;
+    PRECIOS = precios;
+    guardarCache({ Aprecios: filas });
+    archivo.value = '';
+    estado.textContent = `RENO actualizado · ${resultado.modelos} modelos${precios.fechaLista ? ' · Lista del ' + precios.fechaLista : ''}.`;
+    setStatus(`Precios actualizados · ${DATA.filter(p => precioEfectivo(p) != null).length} equipos con precio`, 'ok');
+    rebuildAllAC();
+    update();
   });
 }
 
@@ -4353,7 +4394,9 @@ function reconstruir(Acar, Aimg) {
   poblarFiltros();
 }
 
+let revisionPrecios = 0;
 async function cargarDesdeSheet() {
+  const revisionInicial = revisionPrecios;
   const [Acar, Aimg] = await Promise.all([leerHoja('caracteristicas'), leerHoja('imagen')]);
   reconstruir(Acar, Aimg);
   let nPrecios = 0, avisoPrecios = '', Aprecios = null;
@@ -4363,7 +4406,8 @@ async function cargarDesdeSheet() {
     // guarda una copia local para que el precio aparezca desde el primer
     // render de la próxima visita mientras llega la actualización en línea.
     Aprecios = await leerHoja('precios');
-    PRECIOS = armarPrecios(Aprecios);
+    if (revisionInicial === revisionPrecios) PRECIOS = armarPrecios(Aprecios);
+    else Aprecios = null;
     nPrecios = DATA.filter(p => precioEfectivo(p) != null).length;
     // Repinta de inmediato: no espera las pestañas opcionales para mostrar
     // precios en equipos que el usuario ya hubiera seleccionado.
@@ -4494,10 +4538,66 @@ document.addEventListener('scroll', e => {
   if (e.target instanceof Element && e.target.closest && e.target.closest('.cmp-table')) onScrollBarraFlotante();
 }, { passive: true, capture: true });
 
+function iniciarActualizacionAutomatica() {
+  if (!CONFIG.sheetId || !/^https?:$/.test(location.protocol)) return;
+  const intervalo = 5 * 60 * 1000;
+  let ultimaConsulta = Date.now();
+  let enCurso = false;
+  let paginaAnterior;
+  const version = document.querySelector('meta[name="comparity-release"]').content;
+
+  async function revisar() {
+    const administrando = () => document.getElementById('comercialBox')?.open &&
+      (!document.getElementById('renoAdminForm').hidden || document.getElementById('renoIngresar').disabled ||
+       document.activeElement === document.getElementById('renoPassword'));
+    if (enCurso || document.hidden || administrando() || navigator.onLine === false ||
+        Date.now() - ultimaConsulta < intervalo) return;
+    ultimaConsulta = Date.now();
+    enCurso = true;
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set('_actualizacion', String(ultimaConsulta));
+      try {
+        const respuesta = await fetch(url, {cache:'no-store'});
+        if (respuesta.ok) {
+          const html = await respuesta.text();
+          const marca = html.match(/<meta name="comparity-release" content="([^"]+)"/);
+          if (marca && (marca[1] !== version || (paginaAnterior && paginaAnterior !== html))) {
+            if (administrando()) return;
+            try { sessionStorage.setItem('comparity-equipos', JSON.stringify(selections)); } catch {}
+            location.replace(url.href);
+            return;
+          }
+          if (marca) paginaAnterior = html;
+        }
+      } catch { /* El Sheet puede estar disponible aunque falle GitHub. */ }
+      if (administrando()) return;
+      const datos = await cargarDesdeSheet();
+      rebuildAllAC();
+      update();
+      setStatus(datos.avisoPrecios ? 'No se pudo actualizar RENO · se conservan los últimos precios disponibles' :
+        'Datos actualizados · ' + new Date().toLocaleTimeString('es-PE', {hour:'2-digit', minute:'2-digit'}),
+        datos.avisoPrecios ? 'warn' : 'ok');
+    } catch {
+      setStatus('No se pudo completar la actualización · se volverá a intentar', 'warn');
+    } finally { enCurso = false; }
+  }
+  setInterval(revisar, 30000);
+  document.addEventListener('visibilitychange', revisar);
+  window.addEventListener('focus', revisar);
+  window.addEventListener('online', revisar);
+}
+
 (async function init() {
+  try {
+    const guardados = JSON.parse(sessionStorage.getItem('comparity-equipos'));
+    sessionStorage.removeItem('comparity-equipos');
+    if (Array.isArray(guardados)) guardados.slice(0,3).forEach((n,i) => {
+      if (typeof n === 'string') selections[i] = n;
+    });
+  } catch {}
   rebuildAllAC();
-  engancharControlesComerciales();
-  pintarControlesComerciales();
+  conectarAdminReno();
 
   const cache = leerCache();
   if (cache?.Acar?.length) {
@@ -4524,6 +4624,7 @@ document.addEventListener('scroll', e => {
     if (DATA.length) setStatus(`Mostrando lo guardado: no se pudo actualizar (${msg})`, 'warn');
     else setStatus(`Sin datos del Sheet (${msg}). Comparte el Sheet como "Cualquiera con el enlace: Lector" o usa "Cargar Excel".`, 'warn');
   }
+  iniciarActualizacionAutomatica();
 })();
 
 // ═════════════════════════════════════════════════════════════
