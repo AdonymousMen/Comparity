@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta name="comparity-release" content="2026-12-01-auto1">
+  <meta name="comparity-release" content="2026-12-08-studio1">
   <!-- COMPARITY V11.2 2026-09-13 · PUNTAJE EXPLICADO -->
   <meta name="comparity-build" content="2026-09-14-v11.5-tabla-interactiva" />
   <!-- Google tag (gtag.js) -->
@@ -868,6 +868,83 @@
       }
     }
   </style>
+<style>
+@media screen {
+  body {background:#f3f5fc}
+  .site-header {background:rgba(255,255,255,.97);box-shadow:0 3px 18px #24186208}
+  .brand-mark,.btn-compare-main {background:linear-gradient(115deg,#5033e7,#6b42ee)}
+  .brand-name {letter-spacing:-.055em;color:#201a50}
+  .launch {isolation:isolate;position:relative;overflow:hidden;border-radius:26px;padding:34px 4%;color:white;
+    background:radial-gradient(ellipse at 83% 112%,#72edff 0%,#4844ef 32%,transparent 62%),linear-gradient(118deg,#100d37,#302175 55%,#8140ed)}
+  .launch h1 {font:800 clamp(33px,4.2vw,56px)/1.04 'DM Sans',sans-serif;letter-spacing:-.055em;position:relative;color:#fff;margin:0}
+  .launch h1 em {color:#9bf5ec;font-style:normal}
+  .launch p {font-size:15px;line-height:1.5;margin:12px 0 20px;color:#e1dffa;max-width:48%}
+  .launch-actions {display:flex;gap:10px;flex-wrap:wrap}
+  .launch button {display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border:1px solid #ffffff50;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;background:#ffffff10;color:white}
+  .launch #btnHeroStart {background:#a2faea;color:#11273d}
+  .launch button:hover {filter:brightness(1.08);box-shadow:0 3px 18px #a2faea42}
+  .showcase {position:absolute;left:75%;top:19%;width:168px;height:340px;z-index:-1;transform:translateX(-50%)}
+  .showcase:before {content:"";position:absolute;inset:-15% -130%;border:1px solid #ffffff40;border-radius:50%;transform:rotate(-19deg);box-shadow:0 0 0 23px #ffffff09,0 0 0 54px #ffffff08,0 0 0 87px #ffffff07}
+  .device {position:absolute;inset:0;border-radius:29px;border:2px solid #e9eafa;box-shadow:inset 0 0 0 5px #0a0d22,5px 2px 0 #676589,8px 18px 30px #08031c77;transform:rotate(9deg);
+    background:radial-gradient(ellipse 135% 49% at 112% 12%,#121c61 28%,#4d72e9 51%,#aefffe 56%,transparent 57%),radial-gradient(ellipse 135% 54% at 1% 89%,#211957 24%,#815aff 57%,#f8b6ff 64%,transparent 65%),linear-gradient(32deg,#150e4d 38%,#6642fb,#c9edff)}
+  .device:before {content:"";position:absolute;width:30%;height:4%;left:35%;top:4%;background:#09091a;border-radius:20px}
+  .device.back {transform:translate(-75%,12%) rotate(-15deg);background:linear-gradient(130deg,#f4f5ff,#aaa6f5 50%,#7677db);box-shadow:inset 0 0 6px #fff,-4px 2px 0 #8480ad,0 10px 30px #0b0c4360}
+  .device.back:before,.device.back:after {content:"";position:absolute;left:8%;top:4%;width:26%;height:13%;border-radius:50%;background:radial-gradient(circle,#15203d 6%,#3c4185 10%,#090e1c 18%,#232840 42%,#050715 49%,#121326 62%,#ededff 67%,#626582 72%);box-shadow:2px 3px 5px #17113370}
+  .device.back:after {top:18%}
+  .device.side {transform:translate(68%,16%) rotate(26deg);filter:hue-rotate(85deg)}
+  .compare-studio {margin-top:18px;border-radius:22px;box-shadow:0 12px 35px #21195709}
+  .slot-card,.summary-card {--accent:#6740ed}
+  #slot2,.summary-card:nth-child(2) {--accent:#007d83}
+  #slot3,.summary-card:nth-child(3) {--accent:#bc4e18}
+  .slot-card,.slot-card.filled {border:1px solid #dedfeb;border-top:3px solid var(--accent);background:linear-gradient(165deg,color-mix(in srgb,var(--accent) 5%,white),white)}
+  .slot-card .slot-number,.slot-card.filled .slot-number {background:var(--accent);color:white}
+  .slot-card:focus-within {z-index:25}
+  .summary-card {border-top:4px solid var(--accent)}
+  .jump {display:flex;align-items:center;overflow:auto;gap:5px;padding-bottom:9px;scrollbar-width:thin}
+  .jump a {white-space:nowrap;text-decoration:none;color:#494561;font-weight:700;padding:7px 13px;font-size:13px;border-radius:9px}
+  .jump a:hover,.jump a[aria-current] {background:#eae7ff;color:#492cce}
+  .jump[hidden],.jump a[hidden],.launch[hidden] {display:none}
+  .page-main>section {scroll-margin-top:calc(var(--header-h,88px) + 12px)}
+  .site-header .jump {padding-top:0}
+  .site-header .jump a,.header-inner>.header-tools {margin-top:0}
+  .launch-actions button:disabled {opacity:.7;cursor:wait}
+  .commercial-tools {margin-top:18px}
+  @media(max-width:850px){
+    .showcase {left:80%;transform:translateX(-50%) scale(.76);transform-origin:top}
+    .header-tools {flex:1;gap:5px}
+    .site-header .header-inner {gap:6px}
+    .header-tools .status-badge {display:none}
+    #top>.status-badge {display:flex;margin:0 0 12px;max-width:100%;width:fit-content}
+    .header-tools>.btn-ghost span {display:none}
+    .header-tools>.btn-ghost {padding:8px}
+    .launch p{max-width:54%}
+  }
+  @media(max-width:650px){
+    .launch {padding:22px 17px;border-radius:18px}
+    .launch h1{font-size:clamp(25px,6.9vw,36px)}
+    .launch p{font-size:13px;max-width:59%;margin:10px 0 14px}
+    .showcase{left:85%;top:28%;transform:translateX(-50%) scale(.43)}
+    .launch-actions {gap:6px}
+    .launch button {font-size:12px;padding:9px;background:#393080}
+    .brand-sub,.mode-switch>.i {display:none!important}
+    .brand-name{font-size:15px}
+    .brand-mark{width:30px;height:30px;border-radius:9px}
+    .brand-lockup {gap:6px}
+    .header-tools .mode-switch {font-size:11px;padding:6px;gap:5px}
+    .header-tools>.btn-ghost{padding:5px}
+    .site-header .header-tools {flex:1 1 auto;margin-left:auto}
+    .jump a {font-size:12px;padding:7px 9px}
+    #compareStudio {padding:14px}
+    .slot-grid {gap:9px}
+    .slot-card {padding:10px}
+    .slot-head {margin-bottom:6px}
+    .studio-head {gap:6px}
+    .selection-progress {font-size:11px}
+    .compare-actions {bottom:6px;padding:8px}
+  }
+}
+@media print {.launch,.jump{display:none!important}}
+</style>
 </head>
 <body>
 
@@ -954,19 +1031,26 @@
       </button>
     </div>
   </div>
-</header>
+<nav class="page-main jump" aria-label="Secciones de la comparación" hidden>
+<a href="#compareStudio">Equipos</a><a href="#quickSummary">Resumen</a><a href="#visualSection">Vista 3D</a><a href="#tblWrap">Ficha técnica</a><a href="#winnerSection">Recomendación</a>
+</nav></header>
 
 <!-- ═══════════════ MAIN ═══════════════ -->
 <main class="page-main" id="top">
 
-  <!-- ── Selección ── -->
+  <section class="launch" id="heroSection">
+    <div class="showcase" aria-hidden="true"><div class="device side"></div><div class="device back"></div><div class="device"></div></div>
+    <h1>¿Qué celular<br><em>va contigo?</em></h1>
+    <p>Compara hasta tres equipos por precio, cámara, batería y rendimiento.</p>
+    <div class="launch-actions"><button id="btnHeroStart" type="button"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg>Buscar equipo</button><button id="btnSorprendeme" type="button"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg>Al azar</button></div>
+  </section>
   <section id="compareStudio" class="compare-studio">
     <div class="studio-head">
-      <h1 class="section-title">Elige los equipos</h1>
+      <h2 class="section-title">Elige los equipos</h2>
       <span id="selectionProgress" class="selection-progress">0 seleccionados</span>
     </div>
 
-    <details class="filter-drawer seller-only" id="filterDrawer" open>
+    <details class="filter-drawer seller-only" id="filterDrawer">
       <summary class="filter-summary">
         <svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>
         Filtros
@@ -3558,6 +3642,7 @@ function update() {
   renderTable();
   runRecommender(names);
   sincronizarRanuras();
+  sincronizarNavegacion();
   construirAtajos();
   actualizarPortada();
   document.getElementById('heroSection')?.classList.toggle('hidden', names.length > 0);
@@ -4588,6 +4673,35 @@ function iniciarActualizacionAutomatica() {
   window.addEventListener('online', revisar);
 }
 
+const navegacion = document.querySelector('.jump');
+function sincronizarNavegacion() {
+  navegacion.hidden = !selections.some(Boolean);
+  for (const enlace of navegacion.querySelectorAll('a')) {
+    const destino = document.querySelector(enlace.hash);
+    enlace.hidden = destino.hidden || destino.classList.contains('hidden');
+  }
+  actualizarAltoHeader();
+  marcarSeccion();
+}
+function marcarSeccion() {
+  if (navegacion.hidden) return;
+  const limite = document.querySelector('.site-header').offsetHeight + 60;
+  const visibles = Array.from(navegacion.querySelectorAll('a:not([hidden])'));
+  const actual = visibles.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= limite).pop() || visibles[0];
+  for (const a of visibles) {
+    if (a === actual) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('scroll', marcarSeccion, {passive:true});
+const estadoCompacto = matchMedia('(max-width:850px)');
+function ubicarEstado(){
+  const estado = document.getElementById('statusBadge');
+  document.querySelector(estadoCompacto.matches ? '#top' : '.header-tools').prepend(estado);
+  actualizarAltoHeader();
+}
+estadoCompacto.addEventListener('change', ubicarEstado);
+ubicarEstado();
 (async function init() {
   try {
     const guardados = JSON.parse(sessionStorage.getItem('comparity-equipos'));
