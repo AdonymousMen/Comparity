@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta name="comparity-release" content="2026-12-08-studio1">
+  <meta name="comparity-release" content="2026-12-10-filtros1">
   <!-- COMPARITY V11.2 2026-09-13 · PUNTAJE EXPLICADO -->
   <meta name="comparity-build" content="2026-09-14-v11.5-tabla-interactiva" />
   <!-- Google tag (gtag.js) -->
@@ -945,6 +945,13 @@
 }
 @media print {.launch,.jump{display:none!important}}
 </style>
+<style>
+.filter-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 1.35fr 1.12fr 1.45fr auto;align-items:end}
+.filter-row input,.filter-row select {width:100%!important;min-width:0;box-sizing:border-box}
+.filter-row .field-label {white-space:normal;line-height:1.3}
+@media(max-width:1040px){.filter-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-row input{font-size:16px}}
+</style>
 </head>
 <body>
 
@@ -1054,7 +1061,7 @@
       <summary class="filter-summary">
         <svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg>
         Filtros
-        <span class="filter-count" id="filtroContador"></span>
+        <span class="filter-count" id="filtroContador" aria-live="polite"></span>
         <svg class="i filter-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
       </summary>
       <div class="filter-body">
@@ -1070,6 +1077,16 @@
           <div>
             <label class="field-label" for="filtroRom">Almacenamiento mínimo</label>
             <select id="filtroRom" class="ac-select" style="width:170px"><option value="">Cualquiera</option></select>
+          </div>
+          <div>
+            <label class="field-label" for="filtroRam">RAM física mín. (GB)</label>
+            <input id="filtroRam" type="number" inputmode="numeric" min="0" step="any" list="ramOpciones" placeholder="Ej. 8" class="ac-input">
+            <datalist id="ramOpciones"></datalist>
+          </div>
+          <div>
+            <label class="field-label" for="filtroCamara">Cámara principal mín. (MP)</label>
+            <input id="filtroCamara" type="number" inputmode="decimal" min="0" step="any" list="camOpciones" placeholder="Ej. 50" class="ac-input">
+            <datalist id="camOpciones"></datalist>
           </div>
           <button id="btnLimpiarFiltros" class="btn-ghost" type="button">
             <svg class="i" aria-hidden="true"><use href="#i-close"/></svg> Limpiar
@@ -1582,7 +1599,7 @@ function rebuildAllAC() {
 // Todo se arma solo a partir de lo que hay en DATA — si mañana llega
 // una marca o un almacenamiento nuevo, aparece solo, sin tocar código.
 // ─────────────────────────────────────────
-const filtros = { precioMin: null, precioMax: null, romMin: null, marcas: new Set() };
+const filtros = { precioMin: null, precioMax: null, romMin: null, ramMin: null, camMin: null, marcas: new Set() };
 
 function numFromTextFiltro(t) { if (!t) return null; const m = ('' + t).match(/(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : null; }
 
@@ -1593,7 +1610,24 @@ function marcaDe(nombre) {
 }
 function marcaLabel(marca) { return marca === 'ZTE' ? 'ZTE' : marca.charAt(0) + marca.slice(1).toLowerCase(); }
 
+function ramFisicaGB(p) {
+  const texto = String(p.ram || '').split('+')[0];
+  if (/virtual|extendida/i.test(texto) && !/f[ií]sica/i.test(texto)) return null;
+  return numFromTextFiltro(texto.replace(',', '.'));
+}
+
+function camaraPrincipalMP(p) {
+  const texto = String(p.camSistema || '');
+  const lentes = texto.split(/\s*\+\s*/);
+  const principal = lentes.find(lente => /principal/i.test(lente)) || lentes[0];
+  const dato = principal.match(/(\d+(?:[.,]\d+)?)\s*(?:mpx?|megap[ií]xeles)\b/i);
+  if (dato) return Number(dato[1].replace(',', '.'));
+  return /^\s*\d+(?:[.,]\d+)?\s*$/.test(principal) ? Number(principal.replace(',', '.')) : null;
+}
+
 function pasaFiltro(p) {
+  if (filtros.ramMin != null && (ramFisicaGB(p) ?? -1) < filtros.ramMin) return false;
+  if (filtros.camMin != null && (camaraPrincipalMP(p) ?? -1) < filtros.camMin) return false;
   const precio = precioEfectivo(p);
   if (filtros.precioMin != null && precio != null && precio < filtros.precioMin) return false;
   if (filtros.precioMax != null && precio != null && precio > filtros.precioMax) return false;
@@ -1615,6 +1649,10 @@ function poblarFiltros() {
   const chipsWrap = document.getElementById('filtroMarcaChips');
   if (!romSel || !chipsWrap) return;
 
+  for (const [id, leer] of [['ramOpciones', ramFisicaGB], ['camOpciones', camaraPrincipalMP]]) {
+    const valores = [...new Set(DATA.map(leer).filter(v => v > 0))].sort((a,b) => a - b);
+    document.getElementById(id).replaceChildren(...valores.map(v => new Option('', String(v))));
+  }
   const romVals = Array.from(new Set(DATA.map(p => numFromTextFiltro(p.rom)).filter(v => v != null))).sort((a, b) => a - b);
   const prevRom = romSel.value;
   romSel.innerHTML = '<option value="">Cualquiera</option>' + romVals.map(v => `<option value="${v}">${v} GB o más</option>`).join('');
@@ -1631,12 +1669,14 @@ function poblarFiltros() {
 function actualizarContadorFiltro() {
   const el = document.getElementById('filtroContador');
   if (!el) return;
-  const activo = filtros.precioMin != null || filtros.precioMax != null || filtros.romMin != null || filtros.marcas.size > 0;
+  const activo = filtros.ramMin != null || filtros.camMin != null || filtros.precioMin != null || filtros.precioMax != null || filtros.romMin != null || filtros.marcas.size > 0;
   if (!activo) { el.textContent = ''; return; }
   el.textContent = `${modelosFiltrados().length} de ${MODELOS_SET.length} equipos`;
 }
 
 function aplicarFiltrosUI() {
+  filtros.ramMin = Math.max(0, document.getElementById('filtroRam').valueAsNumber) || null;
+  filtros.camMin = Math.max(0, document.getElementById('filtroCamara').valueAsNumber) || null;
   const pMin = document.getElementById('filtroPrecioMin').value;
   const pMax = document.getElementById('filtroPrecioMax').value;
   const rom = document.getElementById('filtroRom').value;
@@ -1644,9 +1684,13 @@ function aplicarFiltrosUI() {
   filtros.precioMax = pMax === '' ? null : parseFloat(pMax);
   filtros.romMin = rom === '' ? null : parseFloat(rom);
   actualizarContadorFiltro();
+  construirAtajos();
   rebuildAllAC();
 }
 
+['filtroRam', 'filtroCamara'].forEach(id => {
+  document.getElementById(id).addEventListener('input', aplicarFiltrosUI);
+});
 ['filtroPrecioMin', 'filtroPrecioMax'].forEach(id => {
   document.getElementById(id)?.addEventListener('input', debounce(aplicarFiltrosUI, 300));
 });
@@ -1659,6 +1703,7 @@ document.getElementById('filtroMarcaChips')?.addEventListener('click', e => {
   if (filtros.marcas.has(m)) filtros.marcas.delete(m); else filtros.marcas.add(m);
   btn.classList.toggle('activo');
   actualizarContadorFiltro();
+  construirAtajos();
   rebuildAllAC();
 });
 
@@ -1666,10 +1711,14 @@ document.getElementById('btnLimpiarFiltros')?.addEventListener('click', () => {
   document.getElementById('filtroPrecioMin').value = '';
   document.getElementById('filtroPrecioMax').value = '';
   document.getElementById('filtroRom').value = '';
+  document.getElementById('filtroRam').value = '';
+  document.getElementById('filtroCamara').value = '';
+  filtros.ramMin = filtros.camMin = null;
   filtros.precioMin = filtros.precioMax = filtros.romMin = null;
   filtros.marcas.clear();
   poblarFiltros();
   actualizarContadorFiltro();
+  construirAtajos();
   rebuildAllAC();
 });
 
@@ -3641,12 +3690,13 @@ function update() {
   renderCards3D(names);
   renderTable();
   runRecommender(names);
+  actualizarContadorFiltro();
   sincronizarRanuras();
   sincronizarNavegacion();
   construirAtajos();
   actualizarPortada();
   document.getElementById('heroSection')?.classList.toggle('hidden', names.length > 0);
-  document.getElementById('quickstart')?.toggleAttribute('hidden', names.length > 0 || !MODELOS_SET.length);
+  document.getElementById('quickstart')?.toggleAttribute('hidden', names.length > 0 || !MODELOS_SET.length || !ATAJOS.length);
 }
 
 // Botones
@@ -4702,6 +4752,7 @@ function ubicarEstado(){
 }
 estadoCompacto.addEventListener('change', ubicarEstado);
 ubicarEstado();
+let ATAJOS = [];
 (async function init() {
   try {
     const guardados = JSON.parse(sessionStorage.getItem('comparity-equipos'));
@@ -4851,7 +4902,7 @@ function pintarVistaPrevia() {
   const cont = document.getElementById('hpList');
   const card = document.getElementById('heroPreview');
   if (!cont || !card || DATA.length < 2) return;
-  const vivos = DATA.filter(p => !esDescontinuado(p.nombre));
+  const vivos = DATA.filter(p => !esDescontinuado(p.nombre) && pasaFiltro(p));
   const pool = vivos.length >= 3 ? vivos : DATA;
   const top = pool.map(p => ({ n: p.nombre, s: Math.round(clamp01(rawScore(p).total) * 100) }))
                   .sort((a, b) => b.s - a.s).slice(0, 3);
@@ -4866,11 +4917,10 @@ document.getElementById('heroPreview')?.addEventListener('click', () => {
 });
 
 // ── Atajos: comparaciones que se arman solas desde el propio catálogo ──
-let ATAJOS = [];
 function construirAtajos() {
   const row = document.getElementById('quickstartRow');
   if (!row || !DATA.length) return;
-  const vivos     = DATA.filter(p => !esDescontinuado(p.nombre));
+  const vivos     = DATA.filter(p => !esDescontinuado(p.nombre) && pasaFiltro(p));
   const conPrecio = vivos.filter(p => precioEfectivo(p) != null);
   const mayor = (arr, fn) => [...arr].filter(p => fn(p)).sort((a, b) => fn(b) - fn(a));
   const ideas = [];
@@ -4883,6 +4933,8 @@ function construirAtajos() {
   add('battery', 'Las de mejor batería',   mayor(vivos, p => numFromText(p.bateria)));
   add('cpu',     'Los dos más potentes',   mayor(vivos, p => parseAnTuTu(p.antutu)));
   add('award',   'Tope de gama',           [...conPrecio].sort((a, b) => precioEfectivo(b) - precioEfectivo(a)));
+  document.getElementById('btnSorprendeme').disabled = vivos.length < 2;
+  document.getElementById('quickstart').hidden = selections.some(Boolean) || !ideas.length;
   ATAJOS = ideas;
   row.innerHTML = ideas.map((x, i) =>
     `<button type="button" class="qs-chip" data-atajo="${i}" title="${escapeHtml(x.nombres.join('  vs  '))}">${svgIcon(x.ic)}${x.texto}</button>`
@@ -4908,7 +4960,7 @@ document.getElementById('quickstartRow')?.addEventListener('click', e => {
 });
 
 document.getElementById('btnSorprendeme')?.addEventListener('click', () => {
-  const vivos = DATA.filter(p => !esDescontinuado(p.nombre));
+  const vivos = DATA.filter(p => !esDescontinuado(p.nombre) && pasaFiltro(p));
   if (vivos.length < 2) return;
   const mezcla = [...vivos].sort(() => Math.random() - .5);
   cargarComparacion([mezcla[0].nombre, mezcla[1].nombre]);
